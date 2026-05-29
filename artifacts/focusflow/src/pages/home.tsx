@@ -50,6 +50,26 @@ function MinimalistCalendar() {
         </button>
       </div>
 
+      {/* Today button — only shown when not viewing current month */}
+      {(year !== todayY || month !== todayM) && (
+        <div className="flex justify-center">
+          <button
+            onClick={() => {
+              setViewDate(new Date(todayY, todayM, 1));
+              setSel({ year: todayY, month: todayM, day: todayD });
+            }}
+            className="text-[11px] font-medium px-3 py-1 rounded-lg transition-all"
+            style={{
+              background: "rgba(124,58,237,0.18)",
+              border: "1px solid rgba(124,58,237,0.35)",
+              color: "rgba(196,181,253,0.9)",
+            }}
+          >
+            ↩ Today
+          </button>
+        </div>
+      )}
+
       {/* Weekday labels */}
       <div className="grid grid-cols-7 gap-1 text-center">
         {WEEK_DAYS.map((d) => (
