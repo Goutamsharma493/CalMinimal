@@ -77,7 +77,7 @@ function DigitalClock({ now, theme }: { now: Date; theme: typeof COLOR_THEMES[nu
             className="font-mono font-black tracking-tight"
             style={{
               fontSize: "3.6rem",
-              background: `linear-gradient(135deg, ${theme.accent} 0%, ${theme.hand} 40%, ${theme.from} 100%)`,
+              backgroundImage: `linear-gradient(135deg, ${theme.accent} 0%, ${theme.hand} 40%, ${theme.from} 100%)`,
               WebkitBackgroundClip: "text",
               WebkitTextFillColor: "transparent",
               backgroundClip: "text",
@@ -143,61 +143,49 @@ function AnalogClock({ now, theme }: { now: Date; theme: typeof COLOR_THEMES[num
 
   const cx = 90;
   const cy = 90;
-  const r = 80;
 
-  const hand = (deg: number, len: number) => {
+  // Convert clock degrees (0=12 o'clock, clockwise) to SVG coordinates
+  const pt = (deg: number, len: number) => {
     const rad = ((deg - 90) * Math.PI) / 180;
-    return {
-      x: cx + Math.cos(rad) * len,
-      y: cy + Math.sin(rad) * len,
-    };
+    return { x: cx + Math.cos(rad) * len, y: cy + Math.sin(rad) * len };
   };
+
+  // Second hand: tip forward, counterbalance tail in opposite direction
+  const sTip = pt(sDeg, 64);
+  const sTail = pt(sDeg + 180, 14);
 
   return (
     <div className="flex flex-col items-center gap-3">
-      <div className="relative">
-        {/* Outer glow ring */}
+      <div className="relative" style={{ width: 180, height: 180 }}>
+        {/* Outer glow */}
         <div
-          className="absolute inset-0 rounded-full"
+          className="absolute inset-0 rounded-full pointer-events-none"
           style={{
-            boxShadow: `0 0 40px ${theme.glow}, 0 0 80px ${theme.glow.replace("0.55", "0.18")}`,
+            boxShadow: `0 0 36px ${theme.glow}, 0 0 72px ${theme.glow.replace("0.55", "0.15")}`,
           }}
         />
-        <svg
-          viewBox="0 0 180 180"
-          width="180"
-          height="180"
-          className="relative drop-shadow-lg"
-        >
-          {/* Background circle */}
+        <svg viewBox="0 0 180 180" width="180" height="180">
           <defs>
             <radialGradient id={`cg-${theme.key}`} cx="50%" cy="30%" r="70%">
-              <stop offset="0%" stopColor={theme.from} stopOpacity="0.28" />
-              <stop offset="100%" stopColor="#0a0a0f" stopOpacity="0.9" />
+              <stop offset="0%" stopColor={theme.from} stopOpacity="0.3" />
+              <stop offset="100%" stopColor="#07070f" stopOpacity="0.95" />
             </radialGradient>
-            <radialGradient id={`shine-${theme.key}`} cx="50%" cy="20%" r="60%">
-              <stop offset="0%" stopColor="rgba(255,255,255,0.12)" />
+            <radialGradient id={`shine-${theme.key}`} cx="40%" cy="20%" r="60%">
+              <stop offset="0%" stopColor="rgba(255,255,255,0.13)" />
               <stop offset="100%" stopColor="rgba(255,255,255,0)" />
             </radialGradient>
           </defs>
 
-          {/* Base circle */}
-          <circle
-            cx={cx}
-            cy={cy}
-            r={r + 4}
-            fill={`url(#cg-${theme.key})`}
-            stroke="rgba(255,255,255,0.1)"
-            strokeWidth="1"
-          />
-          {/* Shine overlay */}
-          <circle cx={cx} cy={cy} r={r + 4} fill={`url(#shine-${theme.key})`} />
+          {/* Face */}
+          <circle cx={cx} cy={cy} r="84" fill={`url(#cg-${theme.key})`} stroke="rgba(255,255,255,0.1)" strokeWidth="1" />
+          <circle cx={cx} cy={cy} r="84" fill={`url(#shine-${theme.key})`} />
 
-          {/* Hour tick marks */}
-          {Array.from({ length: 12 }, (_, i) => {
-            const a = ((i * 30 - 90) * Math.PI) / 180;
-            const inner = i % 3 === 0 ? 65 : 70;
-            const outer = 76;
+          {/* Tick marks */}
+          {Array.from({ length: 60 }, (_, i) => {
+            const a = ((i * 6 - 90) * Math.PI) / 180;
+            const isHour = i % 5 === 0;
+            const inner = isHour ? 66 : 72;
+            const outer = isHour ? 76 : 75;
             return (
               <line
                 key={i}
@@ -205,61 +193,51 @@ function AnalogClock({ now, theme }: { now: Date; theme: typeof COLOR_THEMES[num
                 y1={cy + Math.sin(a) * inner}
                 x2={cx + Math.cos(a) * outer}
                 y2={cy + Math.sin(a) * outer}
-                stroke={i % 3 === 0 ? theme.hand : "rgba(255,255,255,0.18)"}
-                strokeWidth={i % 3 === 0 ? 2 : 1}
+                stroke={isHour ? theme.hand : "rgba(255,255,255,0.12)"}
+                strokeWidth={isHour ? 2 : 0.8}
                 strokeLinecap="round"
               />
             );
           })}
 
           {/* Hour hand */}
-          <motion.line
-            x1={cx}
-            y1={cy}
-            x2={hand(hDeg, 45).x}
-            y2={hand(hDeg, 45).y}
+          <line
+            x1={cx} y1={cy}
+            x2={pt(hDeg, 44).x} y2={pt(hDeg, 44).y}
             stroke={theme.hand}
-            strokeWidth="4"
+            strokeWidth="5"
             strokeLinecap="round"
-            animate={{ rotate: hDeg }}
-            style={{ originX: `${cx}px`, originY: `${cy}px` }}
           />
 
           {/* Minute hand */}
-          <motion.line
-            x1={cx}
-            y1={cy}
-            x2={hand(mDeg, 60).x}
-            y2={hand(mDeg, 60).y}
-            stroke="rgba(255,255,255,0.85)"
-            strokeWidth="2.5"
+          <line
+            x1={cx} y1={cy}
+            x2={pt(mDeg, 60).x} y2={pt(mDeg, 60).y}
+            stroke="rgba(255,255,255,0.9)"
+            strokeWidth="3"
             strokeLinecap="round"
           />
 
-          {/* Second hand */}
-          <motion.line
-            x1={cx}
-            y1={cy + 12}
-            x2={hand(sDeg, 66).x}
-            y2={hand(sDeg, 66).y}
-            stroke={theme.from}
+          {/* Second hand with counterbalance */}
+          <line
+            x1={sTail.x} y1={sTail.y}
+            x2={sTip.x} y2={sTip.y}
+            stroke={theme.to}
             strokeWidth="1.5"
             strokeLinecap="round"
-            animate={{ rotate: sDeg }}
-            style={{ originX: `${cx}px`, originY: `${cy}px` }}
           />
 
-          {/* Center dot */}
-          <circle cx={cx} cy={cy} r="4" fill={theme.hand} />
-          <circle cx={cx} cy={cy} r="2" fill="white" />
+          {/* Center pin */}
+          <circle cx={cx} cy={cy} r="5" fill={theme.hand} />
+          <circle cx={cx} cy={cy} r="2.5" fill="white" opacity="0.9" />
         </svg>
       </div>
 
-      {/* Time text below analog */}
+      {/* Digital readout below */}
       <p
         className="text-lg font-bold font-mono tabular-nums tracking-wider"
         style={{
-          background: `linear-gradient(135deg, ${theme.accent}, ${theme.hand})`,
+          backgroundImage: `linear-gradient(135deg, ${theme.accent}, ${theme.hand})`,
           WebkitBackgroundClip: "text",
           WebkitTextFillColor: "transparent",
           backgroundClip: "text",
@@ -268,7 +246,7 @@ function AnalogClock({ now, theme }: { now: Date; theme: typeof COLOR_THEMES[num
         {(now.getHours() % 12 || 12).toString().padStart(2, "0")}:
         {now.getMinutes().toString().padStart(2, "0")}:
         {now.getSeconds().toString().padStart(2, "0")}{" "}
-        <span style={{ fontSize: "0.7rem", opacity: 0.7 }}>
+        <span style={{ fontSize: "0.7rem", opacity: 0.65 }}>
           {now.getHours() >= 12 ? "PM" : "AM"}
         </span>
       </p>
