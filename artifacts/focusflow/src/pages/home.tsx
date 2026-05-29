@@ -1,21 +1,116 @@
 import { useState } from "react";
 import { Layout } from "@/components/layout";
-import { Calendar } from "@/components/ui/calendar";
+import { MiniClock } from "@/components/mini-clock";
 import { useGetSummary, useListTasks, useListEvents, useUpdateTask } from "@workspace/api-client-react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { motion } from "framer-motion";
-import { Check, Clock, Calendar as CalendarIcon, ArrowRight, MoreHorizontal } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { Check, Clock, Calendar as CalendarIcon, ArrowRight } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { getListTasksQueryKey, getGetSummaryQueryKey } from "@workspace/api-client-react";
+import { getGetSummaryQueryKey, getListTasksQueryKey } from "@workspace/api-client-react";
 import { Link } from "wouter";
 
+const WEEK_DAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
+const EVENT_DOTS = new Set([5, 12, 18, 24, 30]);
+
+function MinimalistCalendar() {
+  const today = new Date();
+  const [selected, setSelected] = useState(today.getDate());
+  const [viewDate, setViewDate] = useState(new Date(today.getFullYear(), today.getMonth(), 1));
+
+  const year = viewDate.getFullYear();
+  const month = viewDate.getMonth();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const firstDow = new Date(year, month, 1).getDay();
+  const monthName = viewDate.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+
+  const isCurrentMonth = year === today.getFullYear() && month === today.getMonth();
+  const currentDay = today.getDate();
+
+  const prev = () => setViewDate(new Date(year, month - 1, 1));
+  const next = () => setViewDate(new Date(year, month + 1, 1));
+
+  return (
+    <div className="space-y-3">
+      {/* Month nav */}
+      <div className="flex items-center justify-between px-1">
+        <button
+          onClick={prev}
+          className="w-7 h-7 rounded-xl flex items-center justify-center transition-colors text-white/40 hover:text-white hover:bg-white/8"
+        >
+          ‹
+        </button>
+        <p className="text-sm font-medium text-white/80 tracking-wide">{monthName}</p>
+        <button
+          onClick={next}
+          className="w-7 h-7 rounded-xl flex items-center justify-center transition-colors text-white/40 hover:text-white hover:bg-white/8"
+        >
+          ›
+        </button>
+      </div>
+
+      {/* Weekday labels */}
+      <div className="grid grid-cols-7 gap-1 text-center">
+        {WEEK_DAYS.map((d) => (
+          <div key={d} className="text-[11px] font-medium py-1" style={{ color: "rgba(255,255,255,0.28)" }}>
+            {d}
+          </div>
+        ))}
+
+        {/* Blank leading cells */}
+        {Array.from({ length: firstDow }).map((_, i) => (
+          <div key={`b${i}`} />
+        ))}
+
+        {/* Day cells */}
+        {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((day) => {
+          const isToday = isCurrentMonth && day === currentDay;
+          const isSel = isCurrentMonth && day === selected && !isToday;
+          const hasDot = EVENT_DOTS.has(day) && !isToday;
+
+          return (
+            <motion.button
+              key={day}
+              onClick={() => { if (isCurrentMonth) setSelected(day); }}
+              whileHover={{ scale: 1.12 }}
+              whileTap={{ scale: 0.9 }}
+              className="aspect-square rounded-xl flex items-center justify-center text-xs relative outline-none"
+              style={{
+                background: isToday
+                  ? "linear-gradient(135deg, #7c3aed, #db2777)"
+                  : isSel
+                  ? "rgba(124,58,237,0.22)"
+                  : "transparent",
+                boxShadow: isToday ? "0 0 12px rgba(124,58,237,0.45)" : "none",
+                color: isToday
+                  ? "#fff"
+                  : isSel
+                  ? "#c4b5fd"
+                  : "rgba(255,255,255,0.6)",
+                fontWeight: isToday || isSel ? 700 : 400,
+                border: isSel ? "1px solid rgba(124,58,237,0.35)" : "1px solid transparent",
+                transition: "background 0.15s, border 0.15s",
+              }}
+            >
+              {day}
+              {hasDot && (
+                <span
+                  className="absolute bottom-0.5 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full"
+                  style={{ background: "#34d399" }}
+                />
+              )}
+            </motion.button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export default function Home() {
-  const [date, setDate] = useState<Date | undefined>(new Date());
-  
   const { data: summary, isLoading: isLoadingSummary } = useGetSummary();
   const { data: tasks, isLoading: isLoadingTasks } = useListTasks();
   const { data: events, isLoading: isLoadingEvents } = useListEvents();
-  
+
   const updateTask = useUpdateTask();
   const queryClient = useQueryClient();
 
@@ -26,178 +121,218 @@ export default function Home() {
         onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: getListTasksQueryKey() });
           queryClient.invalidateQueries({ queryKey: getGetSummaryQueryKey() });
-        }
+        },
       }
     );
   };
 
-  const pendingTasks = tasks?.filter(t => !t.completed).slice(0, 5) || [];
+  const pendingTasks = tasks?.filter((t) => !t.completed).slice(0, 5) || [];
   const upcomingEvents = events?.slice(0, 3) || [];
+
+  const glassCard: React.CSSProperties = {
+    background: "rgba(255,255,255,0.045)",
+    backdropFilter: "blur(24px)",
+    WebkitBackdropFilter: "blur(24px)",
+    border: "1px solid rgba(255,255,255,0.09)",
+    boxShadow: "0 8px 32px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.07)",
+  };
 
   return (
     <Layout>
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-        
-        {/* Left Column: Calendar & Stats */}
-        <div className="col-span-1 lg:col-span-4 space-y-8">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        {/* ── Left column ── */}
+        <div className="col-span-1 lg:col-span-4 space-y-4">
+
           {/* Greeting */}
-          <div className="space-y-2">
-            <h1 className="text-3xl md:text-4xl font-bold bg-clip-text text-transparent bg-gradient-to-br from-white to-white/60">
-              Good Morning.
-            </h1>
-            <p className="text-muted-foreground text-lg">
-              Here is your focus for today.
+          <div className="px-1 space-y-1">
+            <p className="text-xs uppercase tracking-widest" style={{ color: "rgba(167,139,250,0.7)" }}>
+              Your Personal Planner
             </p>
+            <h1 className="text-3xl font-bold text-white tracking-tight">FocusFlow</h1>
           </div>
 
-          {/* Stats Glass Card */}
-          <motion.div 
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ delay: 0.1 }}
-            className="glass-card rounded-3xl p-6 grid grid-cols-2 gap-4"
+          {/* Live clock */}
+          <MiniClock />
+
+          {/* Stats pill row */}
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.15 }}
+            style={glassCard}
+            className="rounded-3xl p-5 grid grid-cols-2 gap-4"
           >
-            <div className="space-y-1">
-              <p className="text-sm text-muted-foreground">Pending Tasks</p>
-              {isLoadingSummary ? <Skeleton className="h-8 w-16 bg-white/10" /> : (
-                <p className="text-3xl font-medium text-white">{summary?.pendingTasks || 0}</p>
+            <div>
+              <p className="text-xs text-white/40 uppercase tracking-widest">Tasks</p>
+              {isLoadingSummary ? (
+                <Skeleton className="h-8 w-12 mt-1 bg-white/10 rounded-lg" />
+              ) : (
+                <p className="text-3xl font-bold text-white mt-1">{summary?.totalTasks ?? 0}</p>
               )}
             </div>
-            <div className="space-y-1">
-              <p className="text-sm text-muted-foreground">Events Today</p>
-              {isLoadingSummary ? <Skeleton className="h-8 w-16 bg-white/10" /> : (
-                <p className="text-3xl font-medium text-white">{summary?.upcomingEvents || 0}</p>
+            <div>
+              <p className="text-xs text-white/40 uppercase tracking-widest">Pending</p>
+              {isLoadingSummary ? (
+                <Skeleton className="h-8 w-12 mt-1 bg-white/10 rounded-lg" />
+              ) : (
+                <p className="text-3xl font-bold text-white mt-1">{summary?.pendingTasks ?? 0}</p>
               )}
             </div>
           </motion.div>
 
-          {/* Calendar */}
-          <motion.div 
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ delay: 0.2 }}
-            className="glass-card rounded-3xl p-4 sm:p-6"
+          {/* Minimalist calendar */}
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.25 }}
+            style={glassCard}
+            className="rounded-3xl p-5"
           >
-            <Calendar
-              mode="single"
-              selected={date}
-              onSelect={setDate}
-              className="bg-transparent text-white w-full flex justify-center [&_.rdp-day_button]:hover:bg-white/10 [&_.rdp-day_button[data-selected]]:bg-primary [&_.rdp-day_button[data-selected]]:text-primary-foreground [&_.rdp-nav_button]:hover:bg-white/10"
-            />
+            <MinimalistCalendar />
           </motion.div>
         </div>
 
-        {/* Right Column: Tasks and Events */}
-        <div className="col-span-1 lg:col-span-8 grid grid-cols-1 md:grid-cols-2 gap-8">
-          
+        {/* ── Right column ── */}
+        <div className="col-span-1 lg:col-span-8 grid grid-cols-1 md:grid-cols-2 gap-6">
+
           {/* Priority Tasks */}
-          <motion.div 
-            initial={{ opacity: 0, x: 20 }}
+          <motion.div
+            initial={{ opacity: 0, x: 18 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ delay: 0.3 }}
-            className="glass-card rounded-3xl p-6 md:p-8 flex flex-col h-[500px]"
+            style={glassCard}
+            className="rounded-3xl p-6 flex flex-col"
+            css-min-height="420px"
           >
-            <div className="flex items-center justify-between mb-8">
-              <h2 className="text-xl font-medium text-white flex items-center gap-2">
-                <Check className="w-5 h-5 text-primary" />
-                Priority Tasks
-              </h2>
-              <Link href="/tasks" className="text-sm text-muted-foreground hover:text-white transition-colors flex items-center gap-1">
-                View all <ArrowRight className="w-4 h-4" />
+            <div className="flex items-center justify-between mb-6">
+              <div>
+                <h2 className="text-base font-semibold text-white">Today's Tasks</h2>
+                <p className="text-xs text-white/40 mt-0.5">
+                  {pendingTasks.length} remaining
+                </p>
+              </div>
+              <Link
+                href="/tasks"
+                className="text-xs flex items-center gap-1 transition-colors"
+                style={{ color: "rgba(167,139,250,0.7)" }}
+              >
+                View all <ArrowRight className="w-3 h-3" />
               </Link>
             </div>
 
-            <div className="flex-1 overflow-y-auto hide-scrollbar space-y-4 pr-2">
-              {isLoadingTasks ? (
-                Array(4).fill(0).map((_, i) => (
-                  <Skeleton key={i} className="h-20 w-full bg-white/5 rounded-2xl" />
-                ))
-              ) : pendingTasks.length > 0 ? (
-                <div className="space-y-4">
-                  {pendingTasks.map((task, i) => (
-                    <motion.div
+            <div className="flex-1 space-y-3 overflow-y-auto">
+              {isLoadingTasks
+                ? Array(3)
+                    .fill(0)
+                    .map((_, i) => (
+                      <Skeleton key={i} className="h-16 w-full bg-white/5 rounded-2xl" />
+                    ))
+                : pendingTasks.length > 0
+                ? pendingTasks.map((task, i) => (
+                    <motion.button
                       key={task.id}
-                      initial={{ opacity: 0, y: 10 }}
+                      onClick={() => toggleTask(task.id, task.completed)}
+                      initial={{ opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: 0.1 * i }}
-                      className="group flex items-center justify-between p-4 rounded-2xl bg-white/5 border border-white/5 hover:bg-white/10 transition-colors"
+                      transition={{ delay: 0.08 * i }}
+                      whileHover={{ x: 3 }}
+                      className="w-full flex items-center gap-3 rounded-2xl p-3.5 text-left outline-none"
+                      style={{
+                        background: "rgba(255,255,255,0.04)",
+                        border: "1px solid rgba(255,255,255,0.07)",
+                      }}
                     >
-                      <div className="flex items-center gap-4">
-                        <button
-                          onClick={() => toggleTask(task.id, task.completed)}
-                          className="w-6 h-6 rounded-full border-2 border-muted-foreground/50 hover:border-primary flex items-center justify-center transition-colors"
-                        >
-                          <div className="w-2.5 h-2.5 rounded-full bg-primary opacity-0 scale-50 transition-all group-active:scale-100 group-active:opacity-50" />
-                        </button>
-                        <div className="space-y-1">
-                          <p className="text-white font-medium">{task.title}</p>
-                          <p className="text-xs text-muted-foreground flex items-center gap-1">
-                            <Clock className="w-3 h-3" /> {task.time}
-                          </p>
-                        </div>
+                      <span
+                        className="w-3 h-3 rounded-full shrink-0"
+                        style={{ background: task.color, boxShadow: `0 0 7px ${task.color}99` }}
+                      />
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium text-white truncate">{task.title}</p>
+                        <p className="text-xs mt-0.5 flex items-center gap-1" style={{ color: "rgba(255,255,255,0.35)" }}>
+                          <Clock className="w-3 h-3" /> {task.time}
+                        </p>
                       </div>
-                      <div className="w-3 h-3 rounded-full" style={{ backgroundColor: task.color }} />
-                    </motion.div>
-                  ))}
-                </div>
-              ) : (
-                <div className="h-full flex flex-col items-center justify-center text-muted-foreground">
-                  <Check className="w-12 h-12 mb-4 opacity-20" />
-                  <p>All caught up for now.</p>
-                </div>
-              )}
+                      <div
+                        className="w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0"
+                        style={{ borderColor: "rgba(255,255,255,0.2)" }}
+                      />
+                    </motion.button>
+                  ))
+                : (
+                  <div className="flex flex-col items-center justify-center py-10 text-white/25">
+                    <Check className="w-10 h-10 mb-3 opacity-50" />
+                    <p className="text-sm">All caught up</p>
+                  </div>
+                )}
             </div>
           </motion.div>
 
           {/* Upcoming Events */}
-          <motion.div 
-            initial={{ opacity: 0, x: 20 }}
+          <motion.div
+            initial={{ opacity: 0, x: 18 }}
             animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.4 }}
-            className="glass-card rounded-3xl p-6 md:p-8 flex flex-col h-[500px]"
+            transition={{ delay: 0.38 }}
+            style={{
+              ...glassCard,
+              background: "linear-gradient(135deg, rgba(124,58,237,0.1), rgba(219,39,119,0.05))",
+            }}
+            className="rounded-3xl p-6 flex flex-col"
           >
-            <div className="flex items-center justify-between mb-8">
-              <h2 className="text-xl font-medium text-white flex items-center gap-2">
-                <CalendarIcon className="w-5 h-5 text-accent" />
-                Upcoming
-              </h2>
-              <Link href="/events" className="text-sm text-muted-foreground hover:text-white transition-colors flex items-center gap-1">
-                View all <ArrowRight className="w-4 h-4" />
+            <div className="flex items-center justify-between mb-6">
+              <div>
+                <h2 className="text-base font-semibold text-white">Upcoming Events</h2>
+                <p className="text-xs text-white/40 mt-0.5">Clean timeline management</p>
+              </div>
+              <Link
+                href="/events"
+                className="text-xs flex items-center gap-1 transition-colors"
+                style={{ color: "rgba(167,139,250,0.7)" }}
+              >
+                View all <ArrowRight className="w-3 h-3" />
               </Link>
             </div>
 
-            <div className="flex-1 overflow-y-auto hide-scrollbar space-y-4 pr-2">
-              {isLoadingEvents ? (
-                Array(3).fill(0).map((_, i) => (
-                  <Skeleton key={i} className="h-24 w-full bg-white/5 rounded-2xl" />
-                ))
-              ) : upcomingEvents.length > 0 ? (
-                <div className="space-y-4">
-                  {upcomingEvents.map((event, i) => (
+            <div className="flex-1 space-y-3 overflow-y-auto">
+              {isLoadingEvents
+                ? Array(3)
+                    .fill(0)
+                    .map((_, i) => (
+                      <Skeleton key={i} className="h-20 w-full bg-white/5 rounded-2xl" />
+                    ))
+                : upcomingEvents.length > 0
+                ? upcomingEvents.map((event, i) => (
                     <motion.div
                       key={event.id}
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: 0.1 * i }}
-                      className="relative overflow-hidden p-5 rounded-2xl bg-white/5 border border-white/5 hover:bg-white/10 transition-colors"
+                      initial={{ opacity: 0, x: -8 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={{ delay: 0.08 * i }}
+                      whileHover={{ x: 4 }}
+                      className="relative flex items-center justify-between rounded-2xl p-4"
+                      style={{
+                        background: "rgba(0,0,0,0.28)",
+                        border: "1px solid rgba(255,255,255,0.07)",
+                        backdropFilter: "blur(12px)",
+                      }}
                     >
-                      <div 
-                        className="absolute left-0 top-0 bottom-0 w-1" 
-                        style={{ backgroundColor: event.color }} 
-                      />
-                      <div className="space-y-2 pl-2">
-                        <p className="text-white font-medium text-lg">{event.title}</p>
-                        <p className="text-sm text-muted-foreground">{event.dateLabel}</p>
+                      <div>
+                        <p className="text-sm font-medium text-white">{event.title}</p>
+                        <p className="text-xs mt-0.5" style={{ color: "rgba(255,255,255,0.38)" }}>
+                          {event.dateLabel}
+                        </p>
                       </div>
+                      <span
+                        className="w-2.5 h-2.5 rounded-full shrink-0"
+                        style={{ background: event.color, boxShadow: `0 0 7px ${event.color}99` }}
+                      />
                     </motion.div>
-                  ))}
-                </div>
-              ) : (
-                <div className="h-full flex flex-col items-center justify-center text-muted-foreground">
-                  <CalendarIcon className="w-12 h-12 mb-4 opacity-20" />
-                  <p>No upcoming events.</p>
-                </div>
-              )}
+                  ))
+                : (
+                  <div className="flex flex-col items-center justify-center py-10 text-white/25">
+                    <CalendarIcon className="w-10 h-10 mb-3 opacity-50" />
+                    <p className="text-sm">No upcoming events</p>
+                  </div>
+                )}
             </div>
           </motion.div>
 
