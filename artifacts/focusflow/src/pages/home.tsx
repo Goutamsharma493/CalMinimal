@@ -14,17 +14,19 @@ const EVENT_DOTS = new Set([5, 12, 18, 24, 30]);
 
 function MinimalistCalendar() {
   const today = new Date();
-  const [selected, setSelected] = useState(today.getDate());
-  const [viewDate, setViewDate] = useState(new Date(today.getFullYear(), today.getMonth(), 1));
+  const todayY = today.getFullYear();
+  const todayM = today.getMonth();
+  const todayD = today.getDate();
+
+  // Store selected as { year, month, day } so it works across all months
+  const [sel, setSel] = useState({ year: todayY, month: todayM, day: todayD });
+  const [viewDate, setViewDate] = useState(new Date(todayY, todayM, 1));
 
   const year = viewDate.getFullYear();
   const month = viewDate.getMonth();
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const firstDow = new Date(year, month, 1).getDay();
   const monthName = viewDate.toLocaleDateString("en-US", { month: "long", year: "numeric" });
-
-  const isCurrentMonth = year === today.getFullYear() && month === today.getMonth();
-  const currentDay = today.getDate();
 
   const prev = () => setViewDate(new Date(year, month - 1, 1));
   const next = () => setViewDate(new Date(year, month + 1, 1));
@@ -63,14 +65,14 @@ function MinimalistCalendar() {
 
         {/* Day cells */}
         {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((day) => {
-          const isToday = isCurrentMonth && day === currentDay;
-          const isSel = isCurrentMonth && day === selected && !isToday;
+          const isToday = year === todayY && month === todayM && day === todayD;
+          const isSel = year === sel.year && month === sel.month && day === sel.day && !isToday;
           const hasDot = EVENT_DOTS.has(day) && !isToday;
 
           return (
             <motion.button
               key={day}
-              onClick={() => { if (isCurrentMonth) setSelected(day); }}
+              onClick={() => setSel({ year, month, day })}
               whileHover={{ scale: 1.12 }}
               whileTap={{ scale: 0.9 }}
               className="aspect-square rounded-xl flex items-center justify-center text-xs relative outline-none"
